@@ -1,0 +1,4 @@
+pylint
+bandit
+pytest
+pytest-cov
