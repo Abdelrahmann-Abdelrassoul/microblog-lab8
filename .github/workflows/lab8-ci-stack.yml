@@ -1,0 +1,39 @@
+# Runs the Lab 8 Jenkins + SonarQube stack on a GitHub-hosted runner (the "cloud" Jenkins server).
+# Start: push to branch lab8-stack (or Run workflow).  Stop: push a branch named lab8-stop-<run id>.
+name: Lab 8 Jenkins stack
+on:
+  push:
+    branches: [lab8-stack]
+  workflow_dispatch:
+
+jobs:
+  jenkins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start SonarQube + Jenkins + public tunnels
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          SLACK_TOKEN: ${{ secrets.SLACK_TOKEN }}
+          SLACK_WORKSPACE: softwaremaint-ryj5539
+          JIRA_SITE: softwaremaintenancelabs.atlassian.net
+          JIRA_WEBHOOK_URL: ${{ secrets.JIRA_WEBHOOK_URL }}
+          JIRA_SECRET: ${{ secrets.JIRA_SECRET }}
+          TRIGGER_FIRST_BUILD: "1"
+        run: bash ci/bootstrap.sh
+
+      - name: Keep the server running (until branch lab8-stop-<run id> exists, max ~170 min)
+        run: |
+          for i in $(seq 1 340); do
+            if git ls-remote --exit-code --heads origin "lab8-stop-$GITHUB_RUN_ID" >/dev/null 2>&1; then echo "Stop requested"; break; fi
+            if [ $((i % 10)) -eq 0 ]; then
+              curl -s http://localhost:8080/job/microblog-pipeline/api/json?tree=builds%5Bnumber,result%5D -u "admin:$(grep ^JENKINS_ADMIN_PASSWORD= ci/.env | cut -d= -f2-)" || true; echo
+            fi
+            sleep 30
+          done
+
+      - name: Jenkins log (tail)
+        if: always()
+        run: docker logs jenkins 2>&1 | tail -n 80

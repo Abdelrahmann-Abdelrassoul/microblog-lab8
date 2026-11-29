@@ -1,0 +1,13 @@
+{
+  "name": "Lab 8 - Jenkins CI/CD",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [8080, 9000],
+  "portsAttributes": {
+    "8080": { "label": "Jenkins" },
+    "9000": { "label": "SonarQube" }
+  }
+}

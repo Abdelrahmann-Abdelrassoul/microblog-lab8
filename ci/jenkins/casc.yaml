@@ -1,0 +1,85 @@
+jenkins:
+  systemMessage: "Lab 8 - CI/CD with Jenkins (microblog)"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  # Admin has full rights; anonymous visitors (public tunnel URL) can only look:
+  # dashboards, builds, logs and the read-only job configuration.
+  authorizationStrategy:
+    globalMatrix:
+      entries:
+        - user:
+            name: "admin"
+            permissions:
+              - "Overall/Administer"
+        - user:
+            name: "anonymous"
+            permissions:
+              - "Overall/Read"
+              - "Job/Read"
+              - "Job/ExtendedRead"
+              - "View/Read"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              description: "SonarQube analysis token"
+              secret: "${SONAR_TOKEN:-not-set}"
+          - string:
+              scope: GLOBAL
+              id: "slack-token"
+              description: "Slack bot token"
+              secret: "${SLACK_TOKEN:-not-set}"
+          - string:
+              scope: GLOBAL
+              id: "jira-secret"
+              description: "Jenkins for Jira secret"
+              secret: "${JIRA_SECRET:-not-set}"
+
+unclassified:
+  location:
+    url: "${JENKINS_PUBLIC_URL:-http://localhost:8080/}"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "MySonar"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+  slackNotifier:
+    teamDomain: "${SLACK_WORKSPACE:-}"
+    tokenCredentialId: "slack-token"
+    botUser: true
+
+jobs:
+  - script: >
+      pipelineJob('microblog-pipeline') {
+        description('Lab 8 CI/CD pipeline for the Flask microblog app')
+        properties {
+          pipelineTriggers {
+            triggers {
+              githubPush()
+              cron { spec('H 2 * * *') }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${REPO_URL}.git') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
